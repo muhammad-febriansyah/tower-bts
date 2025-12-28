@@ -1,0 +1,186 @@
+================================================================================
+                    PENJELASAN ISTILAH TOWER BTS MITRATEL
+================================================================================
+
+Dokumen ini berisi penjelasan mengenai istilah-istilah yang digunakan dalam
+sistem manajemen Tower BTS Mitratel.
+
+Tanggal: 23 Desember 2025
+
+================================================================================
+
+
+1. APA KEPANJANGAN PID?
+================================================================================
+
+PID adalah singkatan dari "Project ID"
+
+Penjelasan:
+- PID digunakan sebagai identifier unik untuk setiap project
+- Setiap project memiliki PID yang berbeda untuk memudahkan tracking
+- Format PID disesuaikan dengan standar penamaan project Mitratel
+
+
+2. PADA JUMLAH TENANT, KENAPA ADA 1 DAN 3?
+================================================================================
+
+Jawaban:
+1 site/tower bisa diisi beberapa operator/tenant
+
+Penjelasan:
+- Satu tower fisik dapat melayani lebih dari satu operator sekaligus
+- Contoh operator/tenant yang bisa ada dalam satu tower:
+  * Telkomsel (Tsel)
+  * XL Axiata (XL)
+  * Indosat Ooredoo Hutchison (IOH)
+  * Smartfren (SF)
+
+- Jumlah tenant bervariasi tergantung:
+  * Kapasitas tower
+  * Perjanjian kerjasama
+  * Kebutuhan coverage area
+
+- Contoh:
+  * Tower A: 1 tenant (hanya Telkomsel)
+  * Tower B: 3 tenant (Telkomsel, XL, dan Indosat)
+
+
+3. APA SAJA JENIS CLASS OF SERVICE?
+================================================================================
+
+Terdapat 3 jenis Class of Service:
+
+a) Full Maintenance
+   - Pemeliharaan penuh oleh Mitratel
+   - Mencakup semua aspek perawatan tower
+   - Tenant tidak perlu melakukan maintenance sendiri
+
+b) Visit Warranty
+   - Pemeliharaan berbasis kunjungan dengan garansi
+   - Maintenance dilakukan pada waktu tertentu
+   - Ada jaminan kualitas layanan
+
+c) Non Monthly
+   - Pemeliharaan tidak bulanan
+   - Biasanya berdasarkan kebutuhan atau insiden
+   - Tidak ada jadwal maintenance rutin bulanan
+
+
+4. APA PERBEDAAN DARI TOWER ID DAN SITE ID TENANT?
+================================================================================
+
+Tower ID:
+- Milik Mitratel
+- ID internal yang digunakan Mitratel untuk identifikasi tower
+- Digunakan untuk sistem manajemen internal Mitratel
+- Unik untuk setiap tower fisik
+- Tidak berubah meskipun tenant berganti
+
+Site ID Tenant:
+- Milik Tenant (Operator)
+- ID yang ditentukan oleh tenant untuk site mereka
+- Setiap tenant memiliki sistem penamaan sendiri
+- Satu tower bisa memiliki beberapa Site ID (sesuai jumlah tenant)
+- Digunakan untuk sistem manajemen internal tenant
+
+Contoh:
+- Tower ID Mitratel: MTR-JKT-001
+- Site ID Telkomsel: TSEL-JK-12345
+- Site ID XL: XL-JAKSEL-678
+- Site ID Indosat: IOH-JKT-999
+
+(Semua Site ID di atas merujuk pada tower fisik yang sama: MTR-JKT-001)
+
+
+5. APA SAJA JENIS PORTOFOLIO SITE?
+================================================================================
+
+Jenis-jenis Portfolio Site meliputi:
+
+a) B2S (Build to Suit)
+   - Tower yang dibangun khusus sesuai kebutuhan tenant
+   - Desain dan lokasi disesuaikan dengan requirement tenant
+
+b) Colo (Colocation)
+   - Tenant menggunakan tower yang sudah ada (sharing)
+   - Lebih ekonomis karena berbagi infrastruktur
+
+c) BTSH (Build to Suit Hybrid)
+   - Kombinasi antara Build to Suit dan Colocation
+   - Tower baru dengan multiple tenant dari awal
+
+d) MCP (Micro Cell Point)
+   - Tower kecil untuk coverage area terbatas
+   - Biasanya digunakan di area dengan traffic tinggi
+
+e) Mini Makro
+   - Tower berukuran sedang
+   - Antara Micro Cell dan Macro Cell
+
+Dan jenis portfolio lainnya sesuai kebutuhan bisnis Mitratel.
+
+
+6. APA SAJA JENIS PLAN GROUP?
+================================================================================
+
+[Informasi ini perlu dilengkapi berdasarkan data internal Mitratel]
+
+Kemungkinan jenis PLAN GROUP:
+- Maintenance Regular
+- Maintenance Emergency
+- Upgrade/Modernisasi
+- Corrective Maintenance
+- Preventive Maintenance
+- Installation New Tenant
+- Dismantling
+
+*Catatan: Mohon konfirmasi dengan tim terkait untuk daftar lengkap
+
+
+7. APA PERBEDAAN PLAN GROUP LV1 DAN PLAN GROUP LV2?
+================================================================================
+
+[Informasi ini perlu dilengkapi berdasarkan data internal Mitratel]
+
+Kemungkinan perbedaan:
+
+PLAN GROUP LV1 (Level 1):
+- Kategori utama/parent dari planning
+- Tingkat perencanaan yang lebih umum
+- Mencakup scope pekerjaan yang lebih luas
+
+PLAN GROUP LV2 (Level 2):
+- Sub-kategori dari LV1
+- Tingkat perencanaan yang lebih detail
+- Breakdown lebih spesifik dari LV1
+
+Contoh struktur:
+- LV1: Maintenance
+  - LV2: Corrective Maintenance
+  - LV2: Preventive Maintenance
+  - LV2: Emergency Maintenance
+
+*Catatan: Mohon konfirmasi dengan tim terkait untuk struktur yang tepat
+
+
+================================================================================
+                              CATATAN PENTING
+================================================================================
+
+1. Dokumen ini adalah panduan umum untuk memahami istilah-istilah yang
+   digunakan dalam sistem Tower BTS Mitratel.
+
+2. Untuk informasi yang lebih detail dan spesifik, silakan merujuk ke:
+   - Dokumen SOP Mitratel
+   - Manual operasional yang berlaku
+   - Tim terkait di masing-masing divisi
+
+3. Beberapa poin (nomor 6 dan 7) masih memerlukan konfirmasi dan pelengkapan
+   data dari tim internal Mitratel.
+
+4. Dokumen ini dapat diupdate sesuai kebutuhan dan perkembangan operasional.
+
+
+================================================================================
+                                   AKHIR DOKUMEN
+================================================================================
