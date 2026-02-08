@@ -10,8 +10,13 @@ class BudgetConfirmationController extends Controller
 {
     public function index(Request $request)
     {
-        $query = BudgetRequest::with(['troubleTicket.site', 'requester', 'confirmer'])
-            ->latest();
+        $query = BudgetRequest::with([
+            'troubleTicket.site',
+            'lumpsumItem',
+            'shoppingListItem',
+            'requester',
+            'confirmer'
+        ])->latest();
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -40,6 +45,8 @@ class BudgetConfirmationController extends Controller
         $budget = BudgetRequest::with([
             'troubleTicket.site',
             'troubleTicket.documentations',
+            'lumpsumItem',
+            'shoppingListItem',
             'requester',
             'confirmer',
             'budgetTransfer'
@@ -51,24 +58,43 @@ class BudgetConfirmationController extends Controller
     public function approve(Request $request, $id)
     {
         $request->validate([
+            'approved_amount' => 'required|numeric|min:0',
             'confirmation_notes' => 'nullable|string',
         ]);
 
-        $budget = BudgetRequest::findOrFail($id);
+        $budget = BudgetRequest::with('requester')->findOrFail($id);
 
         if ($budget->status !== 'pending') {
             return redirect()->back()->with('error', 'Permintaan anggaran sudah diproses sebelumnya');
         }
 
+        // Update budget request
         $budget->update([
             'status' => 'approved',
+            'approved_amount' => $request->approved_amount,
             'confirmed_by' => auth()->id(),
             'confirmed_at' => now(),
             'confirmation_notes' => $request->confirmation_notes,
         ]);
 
+        // Kurangi saldo engineer sesuai approved_amount
+        $engineer = $budget->requester;
+        if ($engineer) {
+            $engineer->decrement('budget_balance', $request->approved_amount);
+
+            // Log activity
+            \Log::info('Budget deducted from engineer', [
+                'engineer_id' => $engineer->id,
+                'engineer_name' => $engineer->name,
+                'budget_request_id' => $budget->id,
+                'approved_amount' => $request->approved_amount,
+                'previous_balance' => $engineer->budget_balance + $request->approved_amount,
+                'new_balance' => $engineer->budget_balance,
+            ]);
+        }
+
         return redirect()->route('admin.budget.confirmation.index')
-            ->with('success', 'Permintaan anggaran berhasil disetujui');
+            ->with('success', 'Permintaan anggaran berhasil disetujui dengan jumlah Rp ' . number_format($request->approved_amount, 0, ',', '.') . '. Saldo engineer telah dikurangi.');
     }
 
     public function reject(Request $request, $id)

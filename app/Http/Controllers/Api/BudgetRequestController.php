@@ -90,9 +90,21 @@ class BudgetRequestController extends Controller
 
         $user = request()->user();
 
-        if ($user->role === 'engineer' && $budget->requested_by !== $user->id) {
+        // Cast to integer untuk memastikan perbandingan yang benar
+        $budgetOwnerId = (int) $budget->requested_by;
+        $currentUserId = (int) $user->id;
+
+        \Log::info('Budget Request Detail Access', [
+            'budget_id' => $id,
+            'budget_requested_by' => $budgetOwnerId,
+            'user_id' => $currentUserId,
+            'user_role' => $user->role,
+            'is_owner' => $budgetOwnerId === $currentUserId,
+        ]);
+
+        if ($user->role === 'engineer' && $budgetOwnerId !== $currentUserId) {
             return response()->json([
-                'message' => 'Anda tidak memiliki akses untuk melihat permintaan anggaran ini',
+                'message' => 'Anda tidak memiliki akses untuk melihat permintaan anggaran ini.',
             ], 403);
         }
 
@@ -114,6 +126,7 @@ class BudgetRequestController extends Controller
                 'specification' => $budget->detil_spesifikasi,
                 'photos' => $budget->photos,
                 'estimated_cost' => $budget->estimasi_biaya,
+                'approved_amount' => $budget->approved_amount,
                 'status' => $budget->status,
                 'notes' => $budget->catatan_rss,
                 'requester' => $budget->requester ? [
@@ -263,10 +276,11 @@ class BudgetRequestController extends Controller
         }
 
         $validated = $request->validate([
+            'approved_amount' => 'required|numeric|min:0',
             'confirmation_notes' => 'nullable|string',
         ]);
 
-        $budget = BudgetRequest::findOrFail($id);
+        $budget = BudgetRequest::with('requester')->findOrFail($id);
 
         if ($budget->status !== 'pending') {
             return response()->json([
@@ -274,20 +288,46 @@ class BudgetRequestController extends Controller
             ], 422);
         }
 
+        $approvedAmount = $validated['approved_amount'];
+
+        // Update budget request
         $budget->update([
             'status' => 'approved',
+            'approved_amount' => $approvedAmount,
             'confirmed_by' => $user->id,
             'confirmed_at' => now(),
             'confirmation_notes' => $validated['confirmation_notes'] ?? null,
         ]);
 
+        // Kurangi saldo engineer sesuai approved_amount
+        $engineer = $budget->requester;
+        if ($engineer) {
+            $engineer->decrement('budget_balance', $approvedAmount);
+
+            \Log::info('Budget deducted from engineer (API)', [
+                'engineer_id' => $engineer->id,
+                'engineer_name' => $engineer->name,
+                'budget_request_id' => $budget->id,
+                'approved_amount' => $approvedAmount,
+                'previous_balance' => $engineer->budget_balance + $approvedAmount,
+                'new_balance' => $engineer->budget_balance,
+            ]);
+        }
+
         return response()->json([
-            'message' => 'Permintaan anggaran berhasil disetujui',
+            'message' => 'Permintaan anggaran berhasil disetujui. Saldo engineer telah dikurangi.',
             'budget_request' => [
                 'id' => $budget->id,
                 'request_number' => $budget->request_number,
+                'estimated_cost' => $budget->estimasi_biaya,
+                'approved_amount' => $budget->approved_amount,
                 'status' => $budget->status,
                 'confirmed_at' => $budget->confirmed_at->format('Y-m-d H:i:s'),
+            ],
+            'engineer' => [
+                'id' => $engineer->id,
+                'name' => $engineer->name,
+                'budget_balance' => $engineer->budget_balance,
             ],
         ]);
     }
@@ -418,7 +458,6 @@ class BudgetRequestController extends Controller
                 'quantity' => $quantity,
                 'specification' => $budgetRequest->detil_spesifikasi,
                 'photos' => $budgetRequest->photos,
-                'estimated_cost' => $budgetRequest->estimasi_biaya,
                 'status' => $budgetRequest->status,
                 'created_at' => $budgetRequest->created_at->format('Y-m-d H:i:s'),
             ],
@@ -506,15 +545,76 @@ class BudgetRequestController extends Controller
                     'description' => $shoppingItem->deskripsi_pekerjaan,
                     'satuan' => $shoppingItem->satuan,
                     'regional' => $shoppingItem->regional,
-                    'harga_total' => $shoppingItem->harga_total,
                 ],
                 'quantity' => $quantity,
                 'specification' => $budgetRequest->detil_spesifikasi,
                 'photos' => $budgetRequest->photos,
-                'estimated_cost' => $budgetRequest->estimasi_biaya,
                 'status' => $budgetRequest->status,
                 'created_at' => $budgetRequest->created_at->format('Y-m-d H:i:s'),
             ],
         ], 201);
+    }
+
+    /**
+     * Upload realization photos for approved budget request
+     */
+    public function uploadPhotos(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'photos' => 'required|array|min:1',
+            'photos.*' => 'image|mimes:jpeg,png,jpg|max:5120',
+        ]);
+
+        $user = $request->user();
+        $budgetRequest = BudgetRequest::findOrFail($id);
+
+        // Cast to integer untuk memastikan perbandingan yang benar
+        $budgetOwnerId = (int) $budgetRequest->requested_by;
+        $currentUserId = (int) $user->id;
+
+        // Only engineer who created the request can upload photos
+        if ($budgetOwnerId !== $currentUserId) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki akses untuk mengupload foto',
+            ], 403);
+        }
+
+        // Only approved requests can have photos uploaded
+        if ($budgetRequest->status !== 'approved') {
+            return response()->json([
+                'message' => 'Hanya permintaan yang sudah disetujui yang bisa diupload foto',
+            ], 400);
+        }
+
+        // Get existing photos
+        $existingPhotos = $budgetRequest->photos ?? [];
+
+        // Handle photo uploads
+        $newPhotoPaths = [];
+        if ($request->hasFile('photos')) {
+            foreach ($request->file('photos') as $photo) {
+                $filename = time() . '_' . uniqid() . '.' . $photo->getClientOriginalExtension();
+                $path = $photo->storeAs('budget_requests', $filename, 'public');
+                $newPhotoPaths[] = $path;
+            }
+        }
+
+        // Merge with existing photos
+        $allPhotos = array_merge($existingPhotos, $newPhotoPaths);
+
+        // Update budget request with new photos
+        $budgetRequest->update([
+            'photos' => $allPhotos,
+        ]);
+
+        return response()->json([
+            'message' => 'Foto berhasil diupload',
+            'budget_request' => [
+                'id' => $budgetRequest->id,
+                'request_number' => $budgetRequest->request_number,
+                'photos' => $budgetRequest->photos,
+                'photos_count' => count($budgetRequest->photos ?? []),
+            ],
+        ], 200);
     }
 }

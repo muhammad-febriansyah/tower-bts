@@ -16,6 +16,8 @@ use App\Http\Controllers\Api\SiteController;
 use App\Http\Controllers\Api\SpecialTeamController;
 use App\Http\Controllers\Api\TicketTypeController;
 use App\Http\Controllers\Api\TroubleTicketController;
+use App\Http\Controllers\Api\MaintenanceOrderController;
+use App\Http\Controllers\Api\RequestCorrMoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -151,6 +153,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/lumpsum', [BudgetRequestController::class, 'storeLumpsum']);
             Route::post('/shopping-list', [BudgetRequestController::class, 'storeShoppingList']);
             Route::get('/{id}', [BudgetRequestController::class, 'show']);
+            Route::post('/{id}/photos', [BudgetRequestController::class, 'uploadPhotos']);
         });
 
         // RSS/Manager/Admin can approve/reject
@@ -251,6 +254,54 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::middleware('role:manager_operasional_rss')->group(function () {
             Route::post('/assignments', [SpecialTeamController::class, 'assignToTicket']);
             Route::put('/assignments/{id}/status', [SpecialTeamController::class, 'updateAssignmentStatus']);
+        });
+    });
+
+    // ========================================
+    // MAINTENANCE ORDERS
+    // Engineer can view and work on maintenance orders
+    // ========================================
+    Route::prefix('maintenance-orders')->group(function () {
+        // All can view (filtered by role)
+        Route::get('/', [MaintenanceOrderController::class, 'index']);
+        Route::get('/dashboard', [MaintenanceOrderController::class, 'dashboard']);
+        Route::get('/{id}', [MaintenanceOrderController::class, 'show']);
+
+        // HD RSS can create and assign maintenance orders
+        Route::middleware('role:hd_rss')->group(function () {
+            Route::post('/', [MaintenanceOrderController::class, 'store']);
+        });
+
+        // Engineer can update status and upload evidence
+        Route::middleware('role:engineer')->group(function () {
+            Route::post('/{id}/start-work', [MaintenanceOrderController::class, 'startWork']);
+            Route::post('/{id}/evidence', [MaintenanceOrderController::class, 'uploadEvidence']);
+            Route::post('/{id}/evidence/{evidenceId}/sync', [MaintenanceOrderController::class, 'syncEvidence']);
+            Route::put('/{id}/sow-items/{sowItemId}', [MaintenanceOrderController::class, 'updateSowItem']);
+            Route::post('/{id}/complete', [MaintenanceOrderController::class, 'complete']);
+        });
+    });
+
+    // ========================================
+    // REQUEST CORRECTIVE MO
+    // Engineer can create request from trouble ticket
+    // ========================================
+    Route::prefix('request-corr-mo')->group(function () {
+        // All can view (filtered by role)
+        Route::get('/', [RequestCorrMoController::class, 'index']);
+        Route::get('/{id}', [RequestCorrMoController::class, 'show']);
+        Route::get('/trouble-ticket/{troubleTicketId}', [RequestCorrMoController::class, 'byTroubleTicket']);
+
+        // Engineer can create request
+        Route::middleware('role:engineer')->group(function () {
+            Route::post('/', [RequestCorrMoController::class, 'store']);
+            Route::post('/{id}/photo', [RequestCorrMoController::class, 'uploadPhoto']);
+        });
+
+        // RSS/Manager can approve/reject
+        Route::middleware('role:rss,manager_operasional_rss,hd_rss')->group(function () {
+            Route::post('/{id}/approve', [RequestCorrMoController::class, 'approve']);
+            Route::post('/{id}/reject', [RequestCorrMoController::class, 'reject']);
         });
     });
 });
